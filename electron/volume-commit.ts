@@ -13,7 +13,7 @@ export interface VolumeCommitDeps {
   refresh(): Promise<boolean>;
   /** Volume from the latest snapshot, or null when unknown. */
   readVolume(id: string): number | null;
-  locked: Set<string>;
+  locked: Pick<Set<string>, "has" | "add" | "delete">;
   /** Called after the locked set changed for one id. */
   onLockedChange(id: string, locked: boolean): Promise<void>;
 }

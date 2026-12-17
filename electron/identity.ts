@@ -110,12 +110,12 @@ function rekey(config: AudioDeckConfig, oldId: string, newId: string): AudioDeck
   delete aliases[oldId];
   if (movedAlias !== undefined && aliases[newId] === undefined) aliases[newId] = movedAlias;
 
-  // An EQ curve belongs to the physical device, so it follows the endpoint the
-  // driver recreated. Without this a re-enumerated HDMI output comes back flat
-  // and the user's tuning is silently lost.
   const rankNames = { ...config.rankNames };
   delete rankNames[oldId];
 
+  // An EQ curve belongs to the physical device, so it follows the endpoint the
+  // driver recreated. Without this a re-enumerated HDMI output comes back flat
+  // and the user's tuning is silently lost.
   const eq = { ...config.eq };
   const movedEq = eq[oldId];
   delete eq[oldId];

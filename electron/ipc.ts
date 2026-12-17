@@ -16,6 +16,7 @@ import type { EffectsStatusView, EqProfileView, MixerState } from "../shared/ipc
 import type { AudioControl, EndpointFlow } from "./audioctl.js";
 import type { AppIconCache } from "./icons.js";
 import type { AudioDeckConfig } from "./config.js";
+import type { ConfigAccess } from "./config-store.js";
 import type { Poller, PollSnapshot } from "./poller.js";
 import { createVolumeCommitter } from "./volume-commit.js";
 import type { AppState, DeviceView } from "../shared/ipc.js";
@@ -32,25 +33,22 @@ export interface IpcDeps {
   poller: Poller;
   effects: EffectsService;
   icons: AppIconCache;
-  getConfig: () => AudioDeckConfig;
-  saveConfig: (config: AudioDeckConfig) => Promise<void>;
+  /** The one owner of the live config; every read and write goes through it. */
+  config: ConfigAccess;
   /** Toggle automation pause; main keeps poller and tray checkbox in sync. */
   setPaused: (paused: boolean) => Promise<void>;
   /** Apply the autostart flag to the HKCU Run key. */
   applyAutostart: (enabled: boolean) => Promise<void>;
 }
 
-/**
- * Endpoints that ignored a volume write this session. Some devices own their
- * level in hardware, so the fader would otherwise look broken.
- */
 export function registerIpc(deps: IpcDeps): void {
   const { audioctl, poller } = deps;
-  const volumeLocked = new Set<string>(deps.getConfig().volumeLocked);
 
   ipcMain.handle(IPC.getState, async (): Promise<AppState> => {
     const snapshot = poller.snapshot() ?? (await freshSnapshot(audioctl));
-    const config = deps.getConfig();
+    const config = deps.config.get();
+    // Read from the config each time: identity migration rewrites it too.
+    const lockedIds = new Set(config.volumeLocked);
     const devices: DeviceView[] = snapshot.availability.map((a) => ({
       id: a.endpoint.id,
       name: a.endpoint.name,
@@ -62,7 +60,7 @@ export function registerIpc(deps: IpcDeps): void {
       formFactor: a.endpoint.formFactor ?? null,
       volume: a.endpoint.volume,
       mute: a.endpoint.mute,
-      volumeLocked: volumeLocked.has(a.endpoint.id),
+      volumeLocked: lockedIds.has(a.endpoint.id),
       available: a.available,
       availabilityReason: a.reason,
     }));
@@ -87,23 +85,23 @@ export function registerIpc(deps: IpcDeps): void {
     const key = flow === "capture" ? "micPriority" : "outputPriority";
     const cleaned = Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [];
     poller.clearContention();
-    const config = deps.getConfig();
+    const config = deps.config.get();
     // The renderer sends the rows it can see, which is not the whole list: the
     // ranked view hides endpoints Windows only remembers. Removing a device is
     // removeFromPriority's job, so an id missing from this call never means
     // "drop it".
-    await deps.saveConfig({ ...config, [key]: mergeVisibleOrder(config[key], cleaned) });
+    await deps.config.save({ ...config, [key]: mergeVisibleOrder(config[key], cleaned) });
     await poller.refreshNow();
   });
 
   ipcMain.handle(IPC.addToPriority, async (_e, flow: EndpointFlow, id: string) => {
     if (typeof id !== "string" || id === "") return;
     poller.clearContention();
-    const config = deps.getConfig();
+    const config = deps.config.get();
     const priorityKey = flow === "capture" ? ("micPriority" as const) : ("outputPriority" as const);
     const excludedKey = flow === "capture" ? ("mic" as const) : ("output" as const);
     if (config[priorityKey].includes(id)) return;
-    await deps.saveConfig({
+    await deps.config.save({
       ...config,
       [priorityKey]: [...config[priorityKey], id],
       excluded: {
@@ -117,11 +115,11 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle(IPC.removeFromPriority, async (_e, flow: EndpointFlow, id: string) => {
     if (typeof id !== "string" || id === "") return;
     poller.clearContention();
-    const config = deps.getConfig();
+    const config = deps.config.get();
     const priorityKey = flow === "capture" ? ("micPriority" as const) : ("outputPriority" as const);
     const excludedKey = flow === "capture" ? ("mic" as const) : ("output" as const);
     const excludedIds = config.excluded[excludedKey];
-    await deps.saveConfig({
+    await deps.config.save({
       ...config,
       [priorityKey]: config[priorityKey].filter((x) => x !== id),
       excluded: {
@@ -144,14 +142,25 @@ export function registerIpc(deps: IpcDeps): void {
 
   // Hardware that owns its own level accepts the call and then reverts, so
   // each write is read back. See volume-commit.ts for why that is serialized.
+  // The locked set lives in the config alone: has() reads it, and the config
+  // update in onLockedChange is the only writer.
   const commitVolume = createVolumeCommitter({
     write: (id, level) => audioctl.setVolume(id, level),
     refresh: () => poller.refreshNow(),
     readVolume: (id) => poller.snapshot()?.endpoints.find((e) => e.id === id)?.volume ?? null,
-    locked: volumeLocked,
+    locked: {
+      has: (id) => deps.config.get().volumeLocked.includes(id),
+      add: () => undefined,
+      delete: () => undefined,
+    },
     onLockedChange: async (id, locked) => {
       console.log(`[ipc] ${id} ${locked ? "ignored a volume change, marking it locked" : "accepts volume again"}`);
-      await deps.saveConfig({ ...deps.getConfig(), volumeLocked: [...volumeLocked] });
+      await deps.config.update((c) => ({
+        ...c,
+        volumeLocked: locked
+          ? [...c.volumeLocked.filter((x) => x !== id), id]
+          : c.volumeLocked.filter((x) => x !== id),
+      }));
     },
   });
 
@@ -201,12 +210,12 @@ export function registerIpc(deps: IpcDeps): void {
   });
 
   ipcMain.handle(IPC.setAlias, async (_e, id: string, alias: string | null) => {
-    const config = deps.getConfig();
+    const config = deps.config.get();
     const aliases = { ...config.aliases };
     const trimmed = alias?.trim() ?? "";
     if (trimmed === "") delete aliases[id];
     else aliases[id] = trimmed;
-    await deps.saveConfig({ ...config, aliases });
+    await deps.config.save({ ...config, aliases });
   });
 
   ipcMain.handle(IPC.renameDevice, async (_e, id: string, name: string, suffix?: unknown) => {
@@ -222,7 +231,7 @@ export function registerIpc(deps: IpcDeps): void {
     }
     // A rename replaces any local alias, and the intent is remembered so the
     // daemon re-applies it when a driver re-enumeration resets the endpoint.
-    const config = deps.getConfig();
+    const config = deps.config.get();
     const aliases = { ...config.aliases };
     delete aliases[id];
     const customizations = { ...config.customizations };
@@ -232,7 +241,7 @@ export function registerIpc(deps: IpcDeps): void {
       name: name.trim(),
       ...(cleanSuffix === undefined ? {} : { suffix: cleanSuffix }),
     };
-    await deps.saveConfig({ ...config, aliases, customizations });
+    await deps.config.save({ ...config, aliases, customizations });
     // Windows recomposes the display name asynchronously (~350 ms measured);
     // wait it out so the refresh below already carries the new name.
     await new Promise((resolve) => setTimeout(resolve, 700));
@@ -254,8 +263,8 @@ export function registerIpc(deps: IpcDeps): void {
       console.error(`[ipc] set-type ${id} failed:`, err);
       throw err;
     }
-    const config = deps.getConfig();
-    await deps.saveConfig({
+    const config = deps.config.get();
+    await deps.config.save({
       ...config,
       customizations: {
         ...config.customizations,
@@ -305,14 +314,14 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle(
     IPC.getEqProfile,
     async (_e, deviceId: string): Promise<EqProfileView> =>
-      deps.getConfig().eq[deviceId] ?? flatProfile(),
+      deps.config.get().eq[deviceId] ?? flatProfile(),
   );
 
   ipcMain.handle(IPC.setEqProfile, async (_e, deviceId: string, profile: EqProfileView) => {
     if (typeof deviceId !== "string" || deviceId === "") return;
-    const config = deps.getConfig();
+    const config = deps.config.get();
     const next = { ...config, eq: { ...config.eq, [deviceId]: profile } };
-    await deps.saveConfig(next);
+    await deps.config.save(next);
     // Written straight through: Equalizer APO watches the file and applies
     // changes with no restart, so this is the whole of "make it audible".
     await deps.effects.apply(next);
@@ -325,11 +334,11 @@ export function registerIpc(deps: IpcDeps): void {
     // back on restores it. Without this the daemon simply re-applies every
     // profile on its next start and the removal silently undoes itself, which
     // makes the button's promise to leave the PC as it was untrue.
-    const config = deps.getConfig();
+    const config = deps.config.get();
     const eq = Object.fromEntries(
       Object.entries(config.eq).map(([id, profile]) => [id, { ...profile, enabled: false }]),
     );
-    await deps.saveConfig({ ...config, eq });
+    await deps.config.save({ ...config, eq });
     await deps.effects.removeAll();
   });
 
@@ -337,7 +346,7 @@ export function registerIpc(deps: IpcDeps): void {
     // Under the flag the dismissal is deliberately dropped, so a reload brings
     // the guide straight back and the real config is never written.
     if (guideAlways) return;
-    await deps.saveConfig({ ...deps.getConfig(), guideSeen: seen });
+    await deps.config.save({ ...deps.config.get(), guideSeen: seen });
   });
 
   ipcMain.handle(IPC.setPaused, async (_e, paused: boolean) => {
@@ -347,7 +356,7 @@ export function registerIpc(deps: IpcDeps): void {
   });
 
   ipcMain.handle(IPC.setAutostart, async (_e, enabled: boolean) => {
-    await deps.saveConfig({ ...deps.getConfig(), autostart: enabled });
+    await deps.config.save({ ...deps.config.get(), autostart: enabled });
     await deps.applyAutostart(enabled);
   });
 
@@ -356,7 +365,7 @@ export function registerIpc(deps: IpcDeps): void {
     // config, and turn the poller's setTimeout into a busy loop.
     if (typeof ms !== "number" || !Number.isFinite(ms)) return;
     const clamped = Math.min(60_000, Math.max(500, Math.round(ms)));
-    await deps.saveConfig({ ...deps.getConfig(), pollIntervalMs: clamped });
+    await deps.config.save({ ...deps.config.get(), pollIntervalMs: clamped });
   });
 }
 
