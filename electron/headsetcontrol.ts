@@ -133,13 +133,32 @@ export function headsetPowerState(device: HeadsetDevice): boolean | null {
   if (device.battery === undefined) return null;
   switch (device.battery.status) {
     case "BATTERY_AVAILABLE":
-    case "BATTERY_CHARGING":
       return true;
+    case "BATTERY_CHARGING":
+      // On a dock headset, charging means "sitting on the base", i.e. not worn.
+      return !isDockHeadset(device);
     case "BATTERY_UNAVAILABLE":
       return false;
     default:
       return null;
   }
+}
+
+/**
+ * Headsets that charge only on their base station, so "charging" means docked.
+ * The base keeps its USB audio endpoints active while the headset rests on it,
+ * and the battery status is the only sign that the headset is off the head.
+ * Measured live 2026-12-17 on an Astro A50 Gen 5: BATTERY_AVAILABLE off the
+ * dock, BATTERY_CHARGING on it. Other headsets (Arctis Nova Pro and friends)
+ * charge from a cable while in use, so "charging" must stay "on" for them.
+ */
+export function isDockHeadset(device: HeadsetDevice): boolean {
+  return /astro\s*a50/i.test(device.device) || deviceUsbKey(device) === "046d:0b1c";
+}
+
+/** Is this a dock headset that HeadsetControl reports as resting on its base? */
+export function headsetDocked(device: HeadsetDevice): boolean {
+  return device.battery?.status === "BATTERY_CHARGING" && isDockHeadset(device);
 }
 
 /**

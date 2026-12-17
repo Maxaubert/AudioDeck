@@ -17,6 +17,9 @@ export function StateBadge({
     );
   }
   if (device.available) return null;
+  if (device.availabilityReason === "headset-docked") {
+    return <span className="badge badge-headset-off">On dock</span>;
+  }
   if (device.availabilityReason === "headset-off") {
     return <span className="badge badge-headset-off">Headset off</span>;
   }
