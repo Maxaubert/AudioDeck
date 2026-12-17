@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const audioctlExe = path.join(
-  "audioctl", "bin", "x64", "Release", "net8.0", "win-x64", "publish", "audioctl.exe",
+  "audioctl", "bin", "x64", "Release", "net10.0", "win-x64", "publish", "audioctl.exe",
 );
 const inputs = [
   {

@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/github/license/Maxaubert/AudioDeck?color=0EA5E9)](package.json)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0EA5E9?logo=windows&logoColor=white)](https://github.com/Maxaubert/AudioDeck)
 [![Electron](https://img.shields.io/badge/Electron-app-0EA5E9?logo=electron&logoColor=white)](https://www.electronjs.org/)
-[![.NET 8](https://img.shields.io/badge/.NET%208-audioctl-0EA5E9?logo=dotnet&logoColor=white)](audioctl/)
+[![.NET 10](https://img.shields.io/badge/.NET%2010-audioctl-0EA5E9?logo=dotnet&logoColor=white)](audioctl/)
 
 A tray-resident Windows audio manager: one page listing your audio devices in priority order, each row carrying every control it has.
 
@@ -66,7 +66,7 @@ read.
 Supported headsets: see the
 [HeadsetControl supported devices list](https://github.com/Sapd/HeadsetControl#supported-headsets).
 
-Under the hood, Windows endpoints are read and written by `audioctl.exe`, a small bundled .NET 8
+Under the hood, Windows endpoints are read and written by `audioctl.exe`, a small bundled .NET 10
 CLI wrapping Core Audio (IMMDeviceEnumerator, IAudioEndpointVolume, IPolicyConfig), spawned per
 operation, JSON in and out.
 
@@ -93,7 +93,7 @@ devices in enumeration order; new devices append to the bottom. Reorder to taste
 
 ## Build from source
 
-Prerequisites: Windows 10/11 x64, Node.js 20+, .NET 8 SDK, PowerShell.
+Prerequisites: Windows 10/11 x64, Node.js 20+, .NET 10 SDK, PowerShell.
 
 ```powershell
 git clone https://github.com/Maxaubert/AudioDeck.git
