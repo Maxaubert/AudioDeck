@@ -1,9 +1,11 @@
 import { chromium } from "@playwright/test";
 import { readdirSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const dir = "C:/Users/Admin/Documents/Claude/Github/AudioDeck/design/mockups";
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const dir = path.join(here, "mockups");
 const shots = path.join(dir, "..", "shots");
 mkdirSync(shots, { recursive: true });
 

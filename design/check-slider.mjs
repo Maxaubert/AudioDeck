@@ -1,8 +1,10 @@
 import { chromium } from "@playwright/test";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const dir = "C:/Users/Admin/Documents/Claude/Github/AudioDeck/design/mockups";
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const dir = path.join(here, "mockups");
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } });
 await page.goto(pathToFileURL(path.join(dir, "pal-amber.html")).href);

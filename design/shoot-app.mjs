@@ -3,8 +3,11 @@ import { _electron as electron } from "@playwright/test";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const repo = "C:/Users/Admin/Documents/Claude/Github/AudioDeck";
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const repo = path.resolve(here, "..");
 const shots = path.join(repo, "design", "shots");
 mkdirSync(shots, { recursive: true });
 const appData = mkdtempSync(path.join(tmpdir(), "audiodeck-ui-"));

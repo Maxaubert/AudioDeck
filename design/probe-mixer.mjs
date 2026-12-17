@@ -4,8 +4,11 @@ import { _electron as electron } from "@playwright/test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const repo = "C:/Users/Admin/Documents/Claude/Github/AudioDeck";
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const repo = path.resolve(here, "..");
 const appData = mkdtempSync(path.join(tmpdir(), "audiodeck-probe-"));
 
 const app = await electron.launch({

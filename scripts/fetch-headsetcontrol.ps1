@@ -12,6 +12,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 $Version = "4.0.0"
+# Pinned so a swapped or corrupted release asset cannot be packaged unnoticed.
+$Sha256 = "D78A86CC0F44403D2BCB16294F8F2D91CC2F9F343ADB09907A8CEF8278309BE8"
 $AssetUrl = "https://github.com/Sapd/HeadsetControl/releases/download/$Version/headsetcontrol-windows-x86_64.exe"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $VendorDir = Join-Path $RepoRoot "vendor"
@@ -35,6 +37,13 @@ try {
         "headsetcontrol-windows-x86_64.exe manually from " +
         "https://github.com/Sapd/HeadsetControl/releases/tag/$Version and save it as " +
         "vendor\headsetcontrol.exe. Underlying error: $($_.Exception.Message)")
+}
+
+$Actual = (Get-FileHash -Algorithm SHA256 $Download).Hash
+if ($Actual -ne $Sha256) {
+    Remove-Item -Force $Download
+    throw ("HeadsetControl v$Version failed its checksum. Expected $Sha256, got $Actual. " +
+        "Refusing to package a binary that does not match the pinned release.")
 }
 
 Move-Item -Force $Download $Target

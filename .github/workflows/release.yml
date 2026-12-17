@@ -34,6 +34,8 @@ jobs:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -138,6 +140,8 @@ jobs:
           $prev = (git tag -l 'v*' --sort=-v:refname | Where-Object { $_ -ne $tag } | Select-Object -First 1)
           gh release create $tag $setup $portable --title $tag --generate-notes --notes-start-tag $prev --latest
           if ($env:SIGNPATH_API_TOKEN -eq "") {
-            $body = gh release view $tag --json body -q .body
+            # gh prints one string per line; join with newlines so the body
+            # keeps its layout instead of collapsing onto one line.
+            $body = (gh release view $tag --json body -q .body) -join "`n"
             gh release edit $tag --notes "$body`n`nThis installer is unsigned; SmartScreen will warn on first run."
           }
