@@ -217,6 +217,17 @@ select {
     height 120ms var(--ease-out);
 }
 
+/* The clip-path cuts off the global outline, so the focus mark is an inset bar
+   along the straight bottom edge. */
+.tab:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -6px 0 var(--paper);
+}
+
+.tab[aria-current="true"]:focus-visible {
+  box-shadow: inset 0 -6px 0 var(--ink);
+}
+
 .tab:hover {
   background: #3d3d31;
 }
@@ -1412,7 +1423,10 @@ label.setrow {
 .eq-svg {
   display: block;
   width: 100%;
-  height: 260px;
+  /* Same ratio as the viewBox (1000x300), so nothing letterboxes and the
+     labels below stay under their points at every window size. */
+  aspect-ratio: 10 / 3;
+  height: auto;
   overflow: visible;
   touch-action: none;
 }
@@ -1585,8 +1599,9 @@ label.setrow {
 /* A native <dialog>: the top layer, the focus trap, the inert background and
    Escape all come from the platform instead of from key handlers of my own. */
 .guide {
-  display: flex;
   flex-direction: column;
+  /* The slide-in card is translated, which would otherwise show a scrollbar. */
+  overflow: hidden;
   width: min(660px, calc(100vw - 48px));
   /* The window is resizable, and the illustration panel has a fixed height, so
      a short window would otherwise push the footer past the bottom edge with
@@ -1597,6 +1612,20 @@ label.setrow {
   color: var(--ink);
   border: var(--rule) solid var(--ink);
   box-shadow: 14px 14px 0 var(--ink);
+}
+
+/* display lives here, not on .guide: an author display would override the UA
+   rule that hides a closed dialog. */
+.guide[open] {
+  display: flex;
+}
+
+.guide-caption {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
 }
 
 .guide::backdrop {
@@ -1612,10 +1641,10 @@ label.setrow {
 }
 
 @keyframes guide-in {
+  /* Opacity only: a transform on the dialog would become the containing
+     block of the fixed window caption inside it. */
   from {
     opacity: 0;
-    /* Not scale(0): nothing in the world appears from nothing. */
-    transform: scale(0.96);
   }
 }
 
@@ -2206,7 +2235,7 @@ label.setrow {
   }
 
   .gs-knob {
-    transform: translateX(104px);
+    transform: translateX(84px);
   }
 
   .ga-band:nth-child(1) {

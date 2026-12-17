@@ -9,6 +9,7 @@
 // frame when you arrive rather than mid-loop.
 
 import { useEffect, useRef, useState } from "react";
+import { WindowCaption } from "./WindowCaption.js";
 import {
   RankAnimation,
   RowAnimation,
@@ -38,8 +39,8 @@ const CARDS: Card[] = [
     where: "Devices",
     title: "Every control on one row",
     body:
-      "Volume, mute, the default flags, renaming and hiding all live on the device itself. There " +
-      "is no separate mixer page to go and find, and no dialog to open to rename something.",
+      "Volume, mute, the default flags, renaming and hiding all live on the device itself, so " +
+      "there is no dialog to open to rename something. The Mixer tab handles volume for each app.",
     art: RowAnimation,
   },
   {
@@ -81,18 +82,30 @@ export function FirstRunGuide({ onDismiss }: { onDismiss: () => void }) {
     primary.current?.focus();
   }, []);
 
+  // Back disables itself on the first card, and a disabled button drops focus
+  // to the body. Hand it to the primary button so Enter keeps working.
+  useEffect(() => {
+    if (step === 0) primary.current?.focus();
+  }, [step]);
+
   const Art = card.art;
   return (
     <dialog
       ref={dialog}
       className="guide"
       aria-labelledby="guide-title"
-      // Escape closes a modal dialog natively, and it should count as "seen":
-      // making someone reach the last card before the guide stops appearing
-      // would be a worse deal than reading it.
+      // Escape closes a modal dialog natively (cancel, then close), and it
+      // should count as "seen": making someone reach the last card before the
+      // guide stops appearing would be a worse deal than reading it. Only
+      // close is handled, so a dismiss runs once.
       onClose={onDismiss}
-      onCancel={onDismiss}
     >
+      {/* showModal() makes the page behind inert, including the real window
+          caption. This copy sits in the dialog, over the real one, so the
+          window can still be moved, minimised and closed. */}
+      <div className="guide-caption">
+        <WindowCaption />
+      </div>
       <div className="guide-card" key={step}>
         <div className="guide-art">
           <Art />
