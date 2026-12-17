@@ -136,11 +136,20 @@ Function AudioDeckFolderCreate
   Pop $AdDirEdit
   SendMessage $AdDirEdit ${WM_SETFONT} $AdFontBody 1
   SetCtlColors $AdDirEdit ${AD_INK} ${AD_SHEET}
+  Call AdScrollPathToEnd
 
   ${AdButton} $0 572 158 114 46 ${AD_PAPER} ${AD_INK} AdOnBrowse "BROWSE"
 
-  ${AdText} 246 220 200 30 $AdFontFine ${AD_DEADINK} ${AD_PAPER} ${AD_S_MID} \
-    "184 MB NEEDED"
+  ; The size comes from the unpacked size electron-builder passes to makensis
+  ; (in KB), rounded up to whole MB, so it follows the real package instead of
+  ; a constant that goes stale. 330 MB is the fallback when it is not defined.
+  StrCpy $0 330
+  !ifdef APP_64_UNPACKED_SIZE
+    IntOp $0 ${APP_64_UNPACKED_SIZE} + 1023
+    IntOp $0 $0 / 1024
+  !endif
+  ${AdText} 246 220 300 30 $AdFontFine ${AD_DEADINK} ${AD_PAPER} ${AD_S_MID} \
+    "$0 MB NEEDED"
   Pop $0
 
   !insertmacro AdStrip "${VERSION}"
@@ -167,7 +176,19 @@ Function AdOnBrowse
   ${If} $1 != error
     StrCpy $INSTDIR $1
     ${NSD_SetText} $AdDirEdit "$INSTDIR"
+    Call AdScrollPathToEnd
   ${EndIf}
+FunctionEnd
+
+/**
+ * A long path overflows the field and an edit shows its start, which cuts off
+ * the part the user is choosing. Move the caret to the end so the tail is the
+ * part on screen (EM_SETSEL 0xB1, EM_SCROLLCARET 0xB7).
+ */
+Function AdScrollPathToEnd
+  StrLen $0 "$INSTDIR"
+  SendMessage $AdDirEdit 0xB1 $0 $0
+  SendMessage $AdDirEdit 0xB7 0 0
 FunctionEnd
 
 /**
