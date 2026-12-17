@@ -42,6 +42,26 @@ export async function reapplyCustomizations(
   if (changed) restartShellHost();
 }
 
+/**
+ * Whether the endpoint's composed name differs from what the user saved.
+ *
+ * Compares the whole composed name as well as its split parts. A saved suffix
+ * with its own parenthesis ("B)" or "x (y") composes to a name that does not
+ * split back into the same parts, so a parts-only check saw drift on every
+ * tick and renamed the device (and bounced the shell) forever.
+ */
+export function nameDrifts(currentName: string, wanted: DeviceCustomization): boolean {
+  const parts = splitDeviceName(currentName);
+  const title = wanted.name ?? parts.title;
+  if (wanted.suffix !== undefined) {
+    return currentName !== `${title} (${wanted.suffix})`;
+  }
+  if (wanted.name !== undefined) {
+    return parts.title !== wanted.name && currentName !== wanted.name;
+  }
+  return false;
+}
+
 async function reapplyOne(
   audioctl: AudioControl,
   endpoint: Endpoint,
@@ -49,10 +69,8 @@ async function reapplyOne(
 ): Promise<boolean> {
   let changed = false;
 
-  const parts = splitDeviceName(endpoint.name);
-  const nameDrifted = wanted.name !== undefined && parts.title !== wanted.name;
-  const suffixDrifted = wanted.suffix !== undefined && parts.detail !== wanted.suffix;
-  if (nameDrifted || suffixDrifted) {
+  if (nameDrifts(endpoint.name, wanted)) {
+    const parts = splitDeviceName(endpoint.name);
     console.log(`[reapply] restoring name of ${endpoint.id} ("${endpoint.name}")`);
     await audioctl.rename(endpoint.id, wanted.name ?? parts.title, wanted.suffix);
     changed = true;

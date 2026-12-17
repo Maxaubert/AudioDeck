@@ -23,21 +23,15 @@ export function startedByWindows(): boolean {
   return process.argv.includes(STARTUP_FLAG);
 }
 
-/** The command the Run key launches: this executable, quoted against spaces. */
-function launchCommand(): string {
-  return `"${process.execPath}" ${STARTUP_FLAG}`;
-}
-
-export async function isAutostartEnabled(): Promise<boolean> {
-  try {
-    await execFileAsync("reg.exe", ["query", RUN_KEY, "/v", VALUE_NAME], {
-      windowsHide: true,
-    });
-    return true;
-  } catch {
-    // reg query exits 1 when the value does not exist.
-    return false;
-  }
+/**
+ * The command the Run key launches, quoted against spaces.
+ *
+ * A portable build runs from a temp copy that is deleted when it exits, so it
+ * must register the portable exe the user started, not process.execPath.
+ */
+export function launchCommand(): string {
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE ?? process.execPath;
+  return `"${exe}" ${STARTUP_FLAG}`;
 }
 
 export async function setAutostart(enabled: boolean): Promise<void> {

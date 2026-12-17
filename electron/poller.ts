@@ -137,11 +137,13 @@ export class Poller {
    * resolves only after that gather completes; callers can rely on the
    * snapshot reflecting their mutation.
    */
-  async refreshNow(): Promise<void> {
+  async refreshNow(): Promise<boolean> {
     try {
       await this.tick();
+      return true;
     } catch (err) {
       console.error("[poller] refresh failed:", err);
+      return false;
     }
   }
 
@@ -267,7 +269,12 @@ export class Poller {
       // Nothing else clears this: once we stop asserting there is no more
       // fight to see, so the contender leaving is the only signal that comes
       // on its own.
-      releaseIfGone(contention, new Set(endpoints.map((e) => e.id)));
+      // Windows keeps a removed endpoint listed as notpresent, so only
+      // active ones count as still there.
+      releaseIfGone(
+        contention,
+        new Set(endpoints.filter((e) => e.state === "active").map((e) => e.id)),
+      );
 
       const decision = decide(
         config[priorityKey],

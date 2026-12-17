@@ -71,7 +71,13 @@ export function useAppState(): AppStateHook {
       removeFromPriority: wrap((flow, id) => api.removeFromPriority(flow, id)),
       setDefault: wrap(async (id) => {
         setPendingDefault(id);
-        await api.setDefault(id);
+        try {
+          await api.setDefault(id);
+        } catch (err) {
+          // The switch failed: stop showing the clicked device as in use.
+          setPendingDefault(null);
+          throw err;
+        }
       }),
       setVolume: wrap((id, level) => api.setVolume(id, level)),
       setMute: wrap((id, mute) => api.setMute(id, mute)),

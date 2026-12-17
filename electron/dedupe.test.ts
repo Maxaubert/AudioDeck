@@ -51,12 +51,21 @@ describe("dedupeEndpoints", () => {
     expect(endpoints).toHaveLength(1);
   });
 
-  it("hides an unplugged twin of a live device but keeps two live ones", () => {
+  it("hides a notpresent twin of a live device but keeps an unplugged one and two live ones", () => {
+    const ghost = dedupeEndpoints([
+      endpoint("{a}", "Microphone (Realtek USB Audio)", "active", REALTEK),
+      endpoint("{b}", "Microphone (Realtek USB Audio)", "notpresent", REALTEK),
+    ]);
+    expect(ghost.endpoints.map((e) => e.id)).toEqual(["{a}"]);
+
+    // An unplugged twin is a real device with its cable out, so its settings
+    // must not migrate onto the sibling.
     const unplugged = dedupeEndpoints([
       endpoint("{a}", "Microphone (Realtek USB Audio)", "active", REALTEK),
       endpoint("{b}", "Microphone (Realtek USB Audio)", "unplugged", REALTEK),
     ]);
-    expect(unplugged.endpoints.map((e) => e.id)).toEqual(["{a}"]);
+    expect(unplugged.endpoints.map((e) => e.id)).toEqual(["{a}", "{b}"]);
+    expect(unplugged.supersessions).toEqual([]);
 
     // Two identical monitors on one adapter are two real devices; never hide
     // something the user can select right now.
