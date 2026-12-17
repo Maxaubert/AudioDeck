@@ -78,3 +78,40 @@ describe("evaluateAvailability with headset memory", () => {
     expect(reason(snapshot(null), memory, 0)).toBe("endpoint-active");
   });
 });
+
+describe("evaluateAvailability for a dock headset", () => {
+  const A50: Endpoint = {
+    ...HEADSET,
+    id: "a50",
+    name: "Headphones (2- A50 Game)",
+    association: String.raw`{1}.USB\VID_046D&PID_0B1C&MI_04\9&59BC529&0&0004`,
+  } as Endpoint;
+
+  function a50(status: BatteryStatus): HeadsetSnapshot {
+    return {
+      version: "4.0.0",
+      devices: [
+        {
+          status: "success",
+          device: "Logitech ASTRO A50 Gen 5",
+          vendor: "Logitech",
+          product: "A50",
+          id_vendor: "0x046d",
+          id_product: "0x0b1c",
+          capabilities: ["CAP_BATTERY_STATUS"],
+          battery: { status, level: 57 },
+        },
+      ],
+    };
+  }
+
+  it("is unavailable while docked and available once lifted off", () => {
+    const memory = new HeadsetPowerMemory();
+    const docked = evaluateAvailability([A50], a50("BATTERY_CHARGING"), memory, 0)[0];
+    expect(docked?.available).toBe(false);
+    expect(docked?.reason).toBe("headset-docked");
+    const worn = evaluateAvailability([A50], a50("BATTERY_AVAILABLE"), memory, 1_000)[0];
+    expect(worn?.available).toBe(true);
+    expect(worn?.reason).toBe("headset-on");
+  });
+});

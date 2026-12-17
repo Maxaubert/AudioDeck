@@ -85,10 +85,22 @@ describe("headsetPowerState", () => {
     ).toBe(true);
   });
 
-  it("charging counts as powered on", () => {
+  it("charging counts as powered on for a headset that charges in use", () => {
     expect(
       headsetPowerState(device({ battery: { status: "BATTERY_CHARGING", level: 80 } })),
     ).toBe(true);
+  });
+
+  it("charging means docked, so not in use, for the Astro A50", () => {
+    const a50 = {
+      device: "Logitech ASTRO A50 Gen 5",
+      vendor: "Logitech",
+      product: "A50",
+      id_vendor: "0x046d",
+      id_product: "0x0b1c",
+    };
+    expect(headsetPowerState(device({ ...a50, battery: { status: "BATTERY_CHARGING", level: 57 } }))).toBe(false);
+    expect(headsetPowerState(device({ ...a50, battery: { status: "BATTERY_AVAILABLE", level: 57 } }))).toBe(true);
   });
 
   it("missing battery data or HID errors are unknown, never off", () => {

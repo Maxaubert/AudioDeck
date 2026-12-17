@@ -1,7 +1,7 @@
 // Merge Windows endpoint states with headset power into per-device availability.
 
 import type { Endpoint } from "./audioctl.js";
-import { headsetPowerState, matchesEndpoint } from "./headsetcontrol.js";
+import { headsetDocked, headsetPowerState, matchesEndpoint } from "./headsetcontrol.js";
 import type { HeadsetSnapshot } from "./headsetcontrol.js";
 
 /** How a device's availability was decided, for logging and the UI badges. */
@@ -10,6 +10,7 @@ export type AvailabilityReason =
   | "endpoint-inactive"
   | "headset-on"
   | "headset-off"
+  | "headset-docked"
   | "headset-unknown-fail-open";
 
 export interface DeviceAvailability {
@@ -46,7 +47,12 @@ export function evaluateAvailability(
       return { endpoint, available: true, reason: "headset-on" as const };
     }
     if (power === false) {
-      return { endpoint, available: false, reason: "headset-off" as const };
+      const docked = answered === false && headset !== undefined && headsetDocked(headset);
+      return {
+        endpoint,
+        available: false,
+        reason: docked ? ("headset-docked" as const) : ("headset-off" as const),
+      };
     }
     if (headset === undefined) {
       return { endpoint, available: true, reason: "endpoint-active" as const };
