@@ -8,9 +8,7 @@
 import { useRef } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 
-/** Centre frequencies, matching electron/eqapo/render.ts BANDS. */
-export const EQ_BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
-export const EQ_MAX_DB = 12;
+import { BANDS as EQ_BANDS, MAX_BAND_DB as EQ_MAX_DB } from "../../../../shared/eq.js";
 
 /** Viewbox units. The SVG scales with CSS; these are just its internal grid. */
 const W = 1000;

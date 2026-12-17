@@ -8,7 +8,7 @@ import { mergeVisibleOrder } from "./rules.js";
 import { dedupeEndpoints } from "./dedupe.js";
 import { restartShellHost } from "./reapply.js";
 import { groupSessions } from "./mixer.js";
-import { flatEqProfile } from "./eqapo/service.js";
+import { flatProfile } from "../shared/eq.js";
 import { runEqualizerApoSetup } from "./eqapo/install.js";
 import { IPC } from "../shared/ipc.js";
 import type { EffectsService } from "./eqapo/service.js";
@@ -304,7 +304,7 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle(
     IPC.getEqProfile,
     async (_e, deviceId: string): Promise<EqProfileView> =>
-      deps.getConfig().eq[deviceId] ?? flatEqProfile(),
+      deps.getConfig().eq[deviceId] ?? flatProfile(),
   );
 
   ipcMain.handle(IPC.setEqProfile, async (_e, deviceId: string, profile: EqProfileView) => {

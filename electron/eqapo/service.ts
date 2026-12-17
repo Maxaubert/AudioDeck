@@ -9,7 +9,7 @@ import { applyProfiles, realFileIo, removeProfiles } from "./apply.js";
 import { impulseResponses } from "./impulses.js";
 import type { EqApoInstall } from "./detect.js";
 import type { FileIo, ImpulseResponses } from "./apply.js";
-import type { AudioDeckConfig, EqProfile } from "../config.js";
+import type { AudioDeckConfig } from "../config.js";
 import { hasDirectives, renderConfig } from "./render.js";
 import type { DeviceSection } from "./render.js";
 
@@ -131,17 +131,4 @@ export class EffectsService {
       console.error("[effects]", this.error);
     }
   }
-}
-
-/** A profile with everything at rest, for a device that has never been tuned. */
-export function flatEqProfile(): EqProfile {
-  return {
-    enabled: true,
-    bands: new Array(10).fill(0),
-    bassBoost: 0,
-    clarity: 0,
-    width: 100,
-    volumeBoost: 0,
-    reverb: 0,
-  };
 }

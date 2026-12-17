@@ -5,7 +5,7 @@
 // write and a file rewrite on every frame.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EQ_BANDS, EqCurve } from "../components/EqCurve.js";
+import { EqCurve } from "../components/EqCurve.js";
 import { EffectSlider } from "../components/EffectSlider.js";
 import {
   MAX_BASS_DB,
@@ -15,6 +15,7 @@ import {
   MAX_WIDTH,
   NEUTRAL_WIDTH,
 } from "../../../../electron/eqapo/render.js";
+import { flatProfile } from "../../../../shared/eq.js";
 import { SectionLabel } from "../components/SectionLabel.js";
 import { displayDetail, displayName } from "../useAppState.js";
 import type { AppState, AudioDeckApi, EffectsStatusView, EqProfileView } from "../../../../shared/ipc.js";
@@ -25,18 +26,6 @@ import type { AppState, AudioDeckApi, EffectsStatusView, EqProfileView } from ".
  * long enough that one drag is a handful of writes rather than one per frame.
  */
 const COMMIT_DELAY_MS = 50;
-
-function flat(): EqProfileView {
-  return {
-    enabled: true,
-    bands: EQ_BANDS.map(() => 0),
-    bassBoost: 0,
-    clarity: 0,
-    width: 100,
-    volumeBoost: 0,
-    reverb: 0,
-  };
-}
 
 function isFlat(p: EqProfileView): boolean {
   return (
@@ -52,7 +41,7 @@ function isFlat(p: EqProfileView): boolean {
 export function StudioView({ state, actions }: { state: AppState; actions: AudioDeckApi }) {
   const [status, setStatus] = useState<EffectsStatusView | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
-  const [profile, setProfile] = useState<EqProfileView>(flat());
+  const [profile, setProfile] = useState<EqProfileView>(flatProfile());
   const [installing, setInstalling] = useState(false);
   const pending = useRef<EqProfileView | null>(null);
   const commit = useRef<(id: string, p: EqProfileView) => void>(() => {});
@@ -74,7 +63,7 @@ export function StudioView({ state, actions }: { state: AppState; actions: Audio
     if (selected === null) return;
     let alive = true;
     void actions.getEqProfile(selected).then((p) => {
-      if (alive) setProfile({ ...flat(), ...p });
+      if (alive) setProfile({ ...flatProfile(), ...p });
     });
     return () => {
       alive = false;
@@ -265,7 +254,7 @@ export function StudioView({ state, actions }: { state: AppState; actions: Audio
             />
           </div>
 
-          <button type="button" className="btn btn-add-device" onClick={() => edit(flat())}>
+          <button type="button" className="btn btn-add-device" onClick={() => edit(flatProfile())}>
             Reset to flat
           </button>
         </>

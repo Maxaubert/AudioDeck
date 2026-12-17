@@ -17,11 +17,14 @@
 // not AudioDeck's endpoint id, and the mapping is established against a real
 // installation instead of guessed.
 
-/** Centre frequencies of the ten bands, matching the curve drawn in the UI. */
-export const BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
+import { BANDS, MAX_BAND_DB, NEUTRAL_WIDTH, flatProfile } from "../../shared/eq.js";
+import type { EqProfile } from "../../shared/eq.js";
 
-/** Gain limits, per band and per effect. Beyond this it stops being useful. */
-export const MAX_BAND_DB = 12;
+// One definition lives in shared/eq.ts; re-exported for existing importers.
+export { BANDS, MAX_BAND_DB, NEUTRAL_WIDTH, flatProfile };
+export type { EqProfile };
+
+/** Per-effect gain limit; the per-band limit is MAX_BAND_DB. */
 export const MAX_EFFECT_DB = 12;
 /**
  * Bass gets far more range than the other effects. A low shelf works over a
@@ -32,8 +35,7 @@ export const MAX_EFFECT_DB = 12;
  */
 export const MAX_BASS_DB = 40;
 
-/** Stereo width: 100 is the untouched signal, and the slider only widens. */
-export const NEUTRAL_WIDTH = 100;
+/** The slider only widens: 100 (NEUTRAL_WIDTH) is the untouched signal. */
 export const MAX_WIDTH = 400;
 
 /**
@@ -56,21 +58,13 @@ export const MAX_BOOST_DB = 10;
 /**
  * Reverb, as a mix amount from 0 to 1.
  *
- * Built from delayed, darkened, cross-fed reflections rather than convolution.
- * Equalizer APO does have a Convolution command, but it is the same FFT
- * machinery as GraphicEQ, and GraphicEQ was silently doing nothing on an
- * Arctis Nova Pro Wireless while plain biquads on the same device worked
- * (2026-08-01). Convolution would also mean shipping impulse responses under a
- * compatible licence. Delay, Copy and biquads are all proven on that hardware.
- *
- * The result is a sense of space rather than a long tail: there is no feedback
- * path in a linear filter chain, so this is early reflections only. That is
- * also what an "ambience" control is usually doing.
+ * Convolution with a synthesised cathedral impulse response (see
+ * renderReverb). 0 is dry, 1 is fully wet; the slider is capped below that.
  */
 export const MAX_REVERB = 0.34;
 
 /** Sample rates the impulse response is generated at, most likely first. */
-export const IR_RATES = [48000, 44100] as const;
+export const IR_RATES = [48000, 44100, 96000, 88200, 192000, 176400] as const;
 
 /** Named per rate, since Equalizer APO will not resample the response. */
 export function irFileName(rate: number): string {
@@ -88,38 +82,10 @@ const CLARITY_FC_HZ = 6000;
  */
 const BAND_Q = 1.41;
 
-export interface EqProfile {
-  enabled: boolean;
-  /** Gain in dB per band, indexed against BANDS. */
-  bands: number[];
-  /** Low shelf, dB. */
-  bassBoost: number;
-  /** High shelf, dB. */
-  clarity: number;
-  /** Stereo width as a percentage; 100 leaves the signal untouched. */
-  width: number;
-  /** Digital gain in dB, applied as a Preamp. 0 leaves the level alone. */
-  volumeBoost: number;
-  /** Reverb mix, 0 to 1. 0 leaves the signal dry. */
-  reverb: number;
-}
-
 export interface DeviceSection {
   /** The string Equalizer APO matches this device on. */
   match: string;
   profile: EqProfile;
-}
-
-export function flatProfile(): EqProfile {
-  return {
-    enabled: true,
-    bands: BANDS.map(() => 0),
-    bassBoost: 0,
-    clarity: 0,
-    width: 100,
-    volumeBoost: 0,
-    reverb: 0,
-  };
 }
 
 const HEADER = [

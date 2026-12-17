@@ -110,6 +110,23 @@ export async function removeProfiles(io: FileIo, configPath: string): Promise<vo
 const WRITE_ATTEMPTS = 4;
 const RETRY_DELAY_MS = 40;
 
+/** Run a file operation, retrying briefly while another process holds the file. */
+async function withRetry<T>(op: () => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
+    try {
+      return await op();
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      // Only worth retrying while another process has it open.
+      if (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") throw err;
+      last = err;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+  }
+  throw last;
+}
+
 export const realFileIo: FileIo = {
   /**
    * null means the file is genuinely not there, and nothing else.
@@ -118,40 +135,18 @@ export const realFileIo: FileIo = {
    * identical to "this does not exist", and applyProfiles turns the latter into
    * an empty string. A sharing violation from an antivirus scan or from Peace
    * having the file open was therefore enough to replace the user's entire
-   * config.txt with a single Include line, and the write path retries hard
-   * enough to win that race. Same retry as write, for the same reason.
+   * config.txt with a single Include line. Same retry as write, for the same reason.
    */
-  read: async (file) => {
-    let last: unknown;
-    for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
+  read: (file) =>
+    withRetry(async () => {
       try {
         return await readFile(file, "utf8");
       } catch (err) {
-        const code = (err as NodeJS.ErrnoException).code;
-        if (code === "ENOENT") return null;
-        last = err;
-        if (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") throw err;
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+        throw err;
       }
-    }
-    throw last;
-  },
-  write: async (file, text) => {
-    let last: unknown;
-    for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
-      try {
-        await writeFile(file, text, "utf8");
-        return;
-      } catch (err) {
-        last = err;
-        const code = (err as NodeJS.ErrnoException).code;
-        // Only worth retrying while another process has it open.
-        if (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") throw err;
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-      }
-    }
-    throw last;
-  },
+    }),
+  write: (file, text) => withRetry(() => writeFile(file, text, "utf8")),
   remove: async (file) => {
     await rm(file, { force: true });
   },

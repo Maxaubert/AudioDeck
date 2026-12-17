@@ -2,6 +2,7 @@
 
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { EqProfile } from "../shared/eq.js";
 
 export const CONFIG_SCHEMA_VERSION = 1;
 
@@ -81,20 +82,7 @@ export interface DeviceCustomization {
   fingerprint?: string;
 }
 
-/** Shape mirrored in eqapo/render.ts, which turns these into filter commands. */
-export interface EqProfile {
-  enabled: boolean;
-  /** Gain in dB per band, indexed against eqapo/render BANDS. */
-  bands: number[];
-  bassBoost: number;
-  clarity: number;
-  /** Stereo width percentage; 100 leaves the signal untouched. */
-  width: number;
-  /** Digital gain in dB. */
-  volumeBoost: number;
-  /** Reverb mix, 0 to 1. */
-  reverb: number;
-}
+export type { EqProfile };
 
 export function defaultConfig(): AudioDeckConfig {
   return {

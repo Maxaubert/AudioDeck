@@ -3,6 +3,7 @@
 
 import type { EndpointFlow, EndpointState } from "../electron/audioctl.js";
 import type { AvailabilityReason } from "../electron/availability.js";
+import type { EqProfile } from "./eq.js";
 
 /** One device as the renderer sees it: endpoint + availability + user alias. */
 export interface DeviceView {
@@ -54,19 +55,7 @@ export interface MixerState {
 }
 
 /** Per-device equalizer and effect settings, as the renderer edits them. */
-export interface EqProfileView {
-  enabled: boolean;
-  /** Gain in dB per band, ten entries matching EQ_BANDS. */
-  bands: number[];
-  bassBoost: number;
-  clarity: number;
-  /** Stereo width percentage; 100 leaves the signal untouched. */
-  width: number;
-  /** Digital gain in dB, applied as a preamp. */
-  volumeBoost: number;
-  /** Reverb mix, 0 to 1. */
-  reverb: number;
-}
+export type EqProfileView = EqProfile;
 
 /** Whether audio effects can be applied at all, and where. */
 export interface EffectsStatusView {

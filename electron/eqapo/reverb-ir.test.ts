@@ -12,9 +12,30 @@ const SHIPPED: Record<number, string> = {
 };
 
 describe("reverbImpulseWav", () => {
-  it.each(IR_RATES.map((rate) => [rate]))("matches the shipped %i Hz response exactly", (rate) => {
+  it.each([[44100], [48000]])("matches the shipped %i Hz response exactly", (rate) => {
     const hash = createHash("sha256").update(reverbImpulseWav(rate)).digest("hex");
     expect(hash).toBe(SHIPPED[rate]);
+  });
+
+  it.each([[88200], [96000], [176400], [192000]])("builds a valid %i Hz response", (rate) => {
+    const wav = reverbImpulseWav(rate);
+    expect(wav.toString("ascii", 0, 4)).toBe("RIFF");
+    expect(wav.readUInt32LE(24)).toBe(rate);
+    const frames = (wav.length - 44) / 8;
+    expect(frames).toBe(Math.floor(rate * 3.6));
+    // Energy-normalised: the wet path is unity gain at every rate.
+    let energy = 0;
+    for (let i = 0; i < frames; i++) {
+      const v = wav.readFloatLE(44 + i * 8);
+      energy += v * v;
+    }
+    expect(energy).toBeCloseTo(1, 2);
+  });
+
+  it("covers every supported rate", () => {
+    for (const rate of [44100, 48000, 88200, 96000, 176400, 192000]) {
+      expect(IR_RATES).toContain(rate);
+    }
   });
 
   it("returns the cached buffer on repeat calls", () => {

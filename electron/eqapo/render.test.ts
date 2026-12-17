@@ -159,6 +159,12 @@ describe("renderConfig", () => {
       expect(out).toContain("EndIf:");
     });
 
+    it.each([88200, 96000, 176400, 192000])("has a convolution branch for %i Hz", (rate) => {
+      const out = lines(renderConfig([section({ reverb: 0.3 })]));
+      expect(out.some((l) => l.endsWith(`sampleRate == ${rate}`))).toBe(true);
+      expect(out).toContain(`Convolution: audiodeck-cathedral-${rate}.wav`);
+    });
+
     it("hands the channel selection back afterwards", () => {
       // Anything downstream would otherwise inherit the wet-only selection.
       const out = lines(renderConfig([section({ reverb: 1, bassBoost: 3 })]));
