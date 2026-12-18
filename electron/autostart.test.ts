@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { STARTUP_FLAG, startedByWindows } from "./autostart.js";
+import { STARTUP_FLAG, launchCommand, startedByWindows } from "./autostart.js";
 
 const original = process.argv;
 afterEach(() => {
@@ -25,5 +25,23 @@ describe("startedByWindows", () => {
     // second-instance path passes --updated. Neither should land in the tray.
     process.argv = ["electron.exe", "main.js", "--updated"];
     expect(startedByWindows()).toBe(false);
+  });
+});
+
+describe("launchCommand", () => {
+  const savedEnv = process.env.PORTABLE_EXECUTABLE_FILE;
+  afterEach(() => {
+    if (savedEnv === undefined) delete process.env.PORTABLE_EXECUTABLE_FILE;
+    else process.env.PORTABLE_EXECUTABLE_FILE = savedEnv;
+  });
+
+  it("uses the portable exe, not the temp extract copy", () => {
+    process.env.PORTABLE_EXECUTABLE_FILE = "C:\\Users\\me\\AudioDeck-Portable.exe";
+    expect(launchCommand()).toBe(`"C:\\Users\\me\\AudioDeck-Portable.exe" ${STARTUP_FLAG}`);
+  });
+
+  it("falls back to the running executable", () => {
+    delete process.env.PORTABLE_EXECUTABLE_FILE;
+    expect(launchCommand()).toBe(`"${process.execPath}" ${STARTUP_FLAG}`);
   });
 });

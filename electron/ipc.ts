@@ -17,6 +17,7 @@ import type { AudioControl, EndpointFlow } from "./audioctl.js";
 import type { AppIconCache } from "./icons.js";
 import type { AudioDeckConfig } from "./config.js";
 import type { Poller, PollSnapshot } from "./poller.js";
+import { createVolumeCommitter } from "./volume-commit.js";
 import type { AppState, DeviceView } from "../shared/ipc.js";
 
 /**
@@ -141,21 +142,21 @@ export function registerIpc(deps: IpcDeps): void {
     await poller.refreshNow();
   });
 
-  ipcMain.handle(IPC.setVolume, async (_e, id: string, level: number) => {
-    const wanted = Math.round(level);
-    await audioctl.setVolume(id, wanted);
-    await poller.refreshNow();
-    // Read back: hardware that owns its own level accepts the call and then
-    // reverts. Tolerate a point of rounding either way.
-    const actual = poller.snapshot()?.endpoints.find((e) => e.id === id)?.volume ?? null;
-    const ignored = actual !== null && Math.abs(actual - wanted) > 1;
-    const before = volumeLocked.has(id);
-    if (ignored) volumeLocked.add(id);
-    else volumeLocked.delete(id);
-    if (ignored !== before) {
-      console.log(`[ipc] ${id} ${ignored ? "ignored a volume change, marking it locked" : "accepts volume again"}`);
+  // Hardware that owns its own level accepts the call and then reverts, so
+  // each write is read back. See volume-commit.ts for why that is serialized.
+  const commitVolume = createVolumeCommitter({
+    write: (id, level) => audioctl.setVolume(id, level),
+    refresh: () => poller.refreshNow(),
+    readVolume: (id) => poller.snapshot()?.endpoints.find((e) => e.id === id)?.volume ?? null,
+    locked: volumeLocked,
+    onLockedChange: async (id, locked) => {
+      console.log(`[ipc] ${id} ${locked ? "ignored a volume change, marking it locked" : "accepts volume again"}`);
       await deps.saveConfig({ ...deps.getConfig(), volumeLocked: [...volumeLocked] });
-    }
+    },
+  });
+
+  ipcMain.handle(IPC.setVolume, async (_e, id: string, level: number) => {
+    await commitVolume(id, level);
   });
 
   ipcMain.handle(IPC.setMute, async (_e, id: string, mute: boolean) => {

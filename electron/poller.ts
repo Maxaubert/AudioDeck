@@ -54,6 +54,9 @@ export interface PollSnapshot {
   availability: DeviceAvailability[];
 }
 
+/** Ticks in a row a contender must be missing before it counts as gone. */
+const CONTENDER_GONE_TICKS = 5;
+
 export class Poller {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
@@ -74,6 +77,8 @@ export class Poller {
   private missingTicks = new Map<string, number>();
   /** Fight detection per flow. */
   private contention = new Map<EndpointFlow, ContentionState>();
+  /** Consecutive ticks the contender has been missing, per flow. */
+  private contenderAbsent = new Map<EndpointFlow, number>();
   /** Whether HeadsetControl is worth asking, and when it was last asked. */
   private headsetGate: GateState | null = null;
   /** Last HeadsetControl answer, reused on ticks that skip the query. */
@@ -137,11 +142,13 @@ export class Poller {
    * resolves only after that gather completes; callers can rely on the
    * snapshot reflecting their mutation.
    */
-  async refreshNow(): Promise<void> {
+  async refreshNow(): Promise<boolean> {
     try {
       await this.tick();
+      return true;
     } catch (err) {
       console.error("[poller] refresh failed:", err);
+      return false;
     }
   }
 
@@ -267,7 +274,20 @@ export class Poller {
       // Nothing else clears this: once we stop asserting there is no more
       // fight to see, so the contender leaving is the only signal that comes
       // on its own.
-      releaseIfGone(contention, new Set(endpoints.map((e) => e.id)));
+      // Windows keeps a removed endpoint listed as notpresent, so only active
+      // ones count as still there. A program like Virtual Desktop drops and
+      // recreates its endpoint on every cycle, so one missing tick means
+      // nothing: it counts as gone only after CONTENDER_GONE_TICKS in a row.
+      const activeIds = new Set(endpoints.filter((e) => e.state === "active").map((e) => e.id));
+      const contender = contention.contestedBy;
+      if (contender !== null && !activeIds.has(contender)) {
+        const absent = (this.contenderAbsent.get(flow) ?? 0) + 1;
+        this.contenderAbsent.set(flow, absent);
+        if (absent < CONTENDER_GONE_TICKS) activeIds.add(contender);
+      } else {
+        this.contenderAbsent.set(flow, 0);
+      }
+      releaseIfGone(contention, activeIds);
 
       const decision = decide(
         config[priorityKey],

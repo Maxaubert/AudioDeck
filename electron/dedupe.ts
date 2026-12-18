@@ -16,12 +16,14 @@ const STATE_RANK: Record<EndpointState, number> = {
 };
 
 /**
- * States that may be dropped as a leftover. An active endpoint is selectable
- * right now and a disabled one owns the Enable button, so neither is ever
- * hidden even when a better-state twin exists: two identical monitors on one
- * adapter really are two devices.
+ * States that may be dropped as a leftover. Only notpresent is one: Windows
+ * keeps it for an id a driver replaced. An active endpoint is selectable
+ * right now, a disabled one owns the Enable button, and an unplugged one is a
+ * real device with its cable out (two identical monitors on one adapter are
+ * two devices, and folding the unplugged one into its sibling would move its
+ * rank, alias and EQ onto the wrong monitor).
  */
-const DROPPABLE: ReadonlySet<EndpointState> = new Set<EndpointState>(["unplugged", "notpresent"]);
+const DROPPABLE: ReadonlySet<EndpointState> = new Set<EndpointState>(["notpresent"]);
 
 /** A leftover endpoint id and the live id that replaced it. */
 export interface Supersession {

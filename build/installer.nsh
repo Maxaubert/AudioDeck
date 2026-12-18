@@ -101,3 +101,11 @@ ManifestDPIAware true
 # than an oversight.
 
 !endif
+
+# The daemon writes HKCU Run\AudioDeck on every boot, and electron-builder's
+# uninstaller knows nothing about it. Without this the value outlives the app
+# and shows as a dead startup item. electron-builder calls this macro from the
+# uninstall section, so it sits outside the installer-only guard above.
+!macro customUnInstall
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "AudioDeck"
+!macroend
