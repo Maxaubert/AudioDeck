@@ -48,7 +48,7 @@ jobs:
       - run: npm run e2e
       - name: Keep the Playwright output on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-results
           path: test-results
