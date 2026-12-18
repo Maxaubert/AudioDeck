@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EffectsService, deviceMatchPattern, flatEqProfile, sectionsFor } from "./service.js";
+import { EffectsService, deviceMatchPattern, sectionsFor } from "./service.js";
+import { flatProfile as flatEqProfile } from "../../shared/eq.js";
 import { defaultConfig } from "../config.js";
 import type { FileIo } from "./apply.js";
 import type { AudioDeckConfig } from "../config.js";
