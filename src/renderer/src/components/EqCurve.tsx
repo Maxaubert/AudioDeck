@@ -12,7 +12,8 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 export const EQ_BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
 export const EQ_MAX_DB = 12;
 
-/** Viewbox units. The SVG scales with CSS; these are just its internal grid. */
+/** Viewbox units. The SVG scales with CSS at the same 10:3 ratio, so the
+ *  points, the pointer maths and the HTML labels all share one scale. */
 const W = 1000;
 const H = 300;
 const PAD_X = 34;
