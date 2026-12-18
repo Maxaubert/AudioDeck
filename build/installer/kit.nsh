@@ -409,9 +409,11 @@ Var AdBtnCancel
 /** The action strip: a heavy rule, then the buttons hard right. */
 !macro AdStrip note
   ${AdRect} ${AD_SPINE_W} 438 502 ${AD_RULE} ${AD_INK}
-  ; 200 wide, not 260: the secondary button starts at 462 and the note was
-  ; running underneath it.
-  ${AdText} 246 462 200 40 $AdFontFine ${AD_DEADINK} ${AD_PAPER} ${AD_S_MID} "${note}"
+  ; 210 wide, not 260: the secondary button starts at 462 and the note was
+  ; running underneath it. The style wraps (AD_S_TOP) instead of being a
+  ; single centred line, which clipped long notes such as DO NOT CLOSE THIS
+  ; WINDOW to "WINDOV". Two lines fit the 40 high box.
+  ${AdText} 246 460 210 40 $AdFontFine ${AD_DEADINK} ${AD_PAPER} ${AD_S_TOP} "${note}"
   Pop $0
 !macroend
 
