@@ -52,6 +52,10 @@ export class WindowManager {
       },
     });
 
+    // The renderer only ever shows our own page: no popups, no navigation away.
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-navigate", (event) => event.preventDefault());
+
     if (!HIDDEN) win.once("ready-to-show", () => win.show());
     win.on("closed", () => {
       this.win = null;
