@@ -21,12 +21,6 @@ export interface Decision {
 }
 
 /**
- * First-run seeding: current Windows default first, remaining devices in
- * enumeration order. For an existing list, keeps the user's order untouched
- * (absent devices keep their slot) and appends unseen devices at the bottom
- * in enumeration order.
- */
-/**
  * Drop ranked ids whose endpoints Windows has deleted outright (absent from
  * every state, unlike a disconnected device which stays enumerable). Virtual
  * devices (VR streaming, per-session endpoints) create fresh ids per session
@@ -112,6 +106,12 @@ export function rebindRanks(
   return { priority: Object.keys(moved).length === 0 ? priority : next, moved };
 }
 
+/**
+ * First-run seeding: current Windows default first, remaining devices in
+ * enumeration order. For an existing list, keeps the user's order untouched
+ * (absent devices keep their slot) and appends unseen devices at the bottom
+ * in enumeration order.
+ */
 export function seedPriorityList(
   existing: string[],
   endpoints: Endpoint[],

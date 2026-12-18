@@ -2,6 +2,7 @@
 
 import path from "node:path";
 import { execQuiet } from "./spawn-quiet.js";
+import type { QuietResult } from "./spawn-quiet.js";
 
 export type EndpointFlow = "render" | "capture";
 export type EndpointState = "active" | "disabled" | "notpresent" | "unplugged";
@@ -107,15 +108,19 @@ export interface AudioctlOptions {
   exePath?: string;
   /** Kill the helper if it hangs; it is normally done in well under a second. */
   timeoutMs?: number;
+  /** Process runner; tests pass a fake so no exe is spawned. */
+  exec?: (exePath: string, args: string[], timeoutMs: number) => Promise<QuietResult>;
 }
 
 export class Audioctl implements AudioControl {
   private readonly exePath: string;
   private readonly timeoutMs: number;
+  private readonly exec: NonNullable<AudioctlOptions["exec"]>;
 
   constructor(options: AudioctlOptions = {}) {
     this.exePath = options.exePath ?? defaultAudioctlPath();
     this.timeoutMs = options.timeoutMs ?? 5000;
+    this.exec = options.exec ?? execQuiet;
   }
 
   async list(): Promise<Endpoint[]> {
@@ -196,7 +201,7 @@ export class Audioctl implements AudioControl {
     let stderr = "";
     let exitCode: number | null = 0;
     try {
-      const result = await execQuiet(this.exePath, args, this.timeoutMs);
+      const result = await this.exec(this.exePath, args, this.timeoutMs);
       stdout = result.stdout;
       stderr = result.stderr;
     } catch (err) {

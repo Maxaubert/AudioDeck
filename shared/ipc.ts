@@ -67,7 +67,6 @@ export interface EffectsStatusView {
   error: string | null;
 }
 
-/** Everything the renderer needs to draw all three views plus settings. */
 /** Something else is winning the default on this flow, and AudioDeck stopped. */
 export interface ContestedView {
   flow: EndpointFlow;
@@ -76,6 +75,7 @@ export interface ContestedView {
   deviceName: string;
 }
 
+/** Everything the renderer needs to draw all three views plus settings. */
 export interface AppState {
   devices: DeviceView[];
   outputPriority: string[];

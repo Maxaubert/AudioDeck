@@ -14,7 +14,8 @@ import { HeadsetControl } from "./headsetcontrol.js";
 import { MockAudioctl, MockHeadsetControl } from "./mock-backend.js";
 import { Poller } from "./poller.js";
 import { createTray } from "./tray.js";
-import { defaultConfig, loadConfig, quarantineConfig, saveConfig } from "./config.js";
+import { defaultConfig, loadConfig, quarantineConfig } from "./config.js";
+import { ConfigStore } from "./config-store.js";
 import { setAutostart, startedByWindows } from "./autostart.js";
 import { registerIpc } from "./ipc.js";
 import { EffectsService } from "./eqapo/service.js";
@@ -89,7 +90,8 @@ async function boot(): Promise<void> {
   if (app.isPackaged) installFileLog();
   await app.whenReady();
 
-  let config: AudioDeckConfig = await loadStartupConfig();
+  // The one owner of the live config; everything below reads and writes it here.
+  const store = new ConfigStore(await loadStartupConfig());
 
   const audioctl = mockDevices ? new MockAudioctl() : new Audioctl({ exePath: audioctlExePath() });
   const poller = new Poller({
@@ -97,11 +99,7 @@ async function boot(): Promise<void> {
     headsetControl: mockDevices
       ? new MockHeadsetControl()
       : new HeadsetControl({ exePath: headsetControlExePath() }),
-    getConfig: () => config,
-    saveConfig: async (next) => {
-      config = next;
-      await saveConfig(next);
-    },
+    config: store,
   });
 
   // Under the mock backend the effects service gets an in-memory install, so
@@ -128,9 +126,7 @@ async function boot(): Promise<void> {
    */
   const setPaused = async (paused: boolean): Promise<void> => {
     applyPaused(paused);
-    if (config.paused === paused) return;
-    config = { ...config, paused };
-    await saveConfig(config);
+    await store.update((c) => (c.paused === paused ? null : { ...c, paused }));
   };
 
   if (!testMode) {
@@ -149,11 +145,7 @@ async function boot(): Promise<void> {
     poller,
     effects,
     icons: new AppIconCache({ audioctl, cacheDir: path.join(app.getPath("userData"), "icon-cache") }),
-    getConfig: () => config,
-    saveConfig: async (next) => {
-      config = next;
-      await saveConfig(next);
-    },
+    config: store,
     setPaused,
     // Only a packaged build may touch the Run key: in dev process.execPath is
     // the bare electron.exe, which would autostart an empty Electron shell.
@@ -163,7 +155,7 @@ async function boot(): Promise<void> {
 
   if (!testMode && app.isPackaged) {
     try {
-      await setAutostart(config.autostart);
+      await setAutostart(store.get().autostart);
     } catch (err) {
       console.error("[main] autostart sync failed:", err);
     }
@@ -173,16 +165,16 @@ async function boot(): Promise<void> {
   // reinstalled, or its config cleared, since AudioDeck last ran; the profiles
   // in AudioDeck's own config are the source of truth, not the file it writes.
   if (!mockDevices) {
-    void effects.apply(config).catch((err) => console.error("[effects] initial apply:", err));
+    void effects.apply(store.get()).catch((err) => console.error("[effects] initial apply:", err));
   }
 
   // Restore the held state before the first tick, so a paused AudioDeck does
   // not switch a device on the way up. Applied rather than set: this is reading
   // the saved value back, not a new decision to write down.
-  if (config.paused) applyPaused(true);
+  if (store.get().paused) applyPaused(true);
 
   poller.start();
-  console.log(`[main] AudioDeck daemon up, poll interval ${config.pollIntervalMs} ms`);
+  console.log(`[main] AudioDeck daemon up, poll interval ${store.get().pollIntervalMs} ms`);
 
   // Starting AudioDeck by hand means someone wants to look at it, so the window
   // opens. Going straight to the tray is only right when Windows started it,
