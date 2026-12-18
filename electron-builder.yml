@@ -20,6 +20,11 @@ extraResources:
     to: bin/audioctl.exe
   - from: vendor/headsetcontrol.exe
     to: vendor/headsetcontrol.exe
+  # GPL-3 text and source offer for the two bundled GPL programs.
+  - from: THIRD-PARTY-NOTICES.txt
+    to: vendor/THIRD-PARTY-NOTICES.txt
+  - from: LICENSE
+    to: vendor/LICENSE.txt
   # Setup only: scripts/dist.mjs drops this entry for the Portable build,
   # which has no wizard and links to the download page instead.
   - from: vendor/equalizerapo-setup.exe

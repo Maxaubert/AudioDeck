@@ -4,8 +4,11 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const dir = "C:/Users/Admin/Documents/Claude/Github/AudioDeck/design/mockups";
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const dir = path.join(here, "mockups");
 const base = readFileSync(path.join(dir, "tw-folder.html"), "utf8");
 
 const GLYPHS = `

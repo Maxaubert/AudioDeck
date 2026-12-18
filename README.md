@@ -2,7 +2,7 @@
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0EA5E9,100:0B3B5E&height=170&section=header&text=AudioDeck&fontColor=ffffff&fontSize=58&desc=Windows%20audio%20that%20follows%20your%20headset%20power%20button&descSize=16&descAlignY=62" width="100%" alt="AudioDeck banner">
 
-[![License: MIT](https://img.shields.io/github/license/Maxaubert/AudioDeck?color=0EA5E9)](package.json)
+[![License: MIT](https://img.shields.io/github/license/Maxaubert/AudioDeck?color=0EA5E9)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0EA5E9?logo=windows&logoColor=white)](https://github.com/Maxaubert/AudioDeck)
 [![Electron](https://img.shields.io/badge/Electron-app-0EA5E9?logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![.NET 8](https://img.shields.io/badge/.NET%208-audioctl-0EA5E9?logo=dotnet&logoColor=white)](audioctl/)
@@ -98,15 +98,18 @@ Prerequisites: Windows 10/11 x64, Node.js 20+, .NET 8 SDK, PowerShell.
 ```powershell
 git clone https://github.com/Maxaubert/AudioDeck.git
 cd AudioDeck
-npm install
+npm ci
 
 # 1. Build the Core Audio helper
-dotnet publish audioctl -c Release
+dotnet publish audioctl -c Release -p:Platform=x64 -p:PublishTrimmed=true -p:PublishSingleFile=true
 
 # 2. Fetch the pinned HeadsetControl binary (v4.0.0) into vendor/
 powershell -File scripts/fetch-headsetcontrol.ps1
 
-# 3. Package: NSIS installer + portable exe into dist/
+# 3. Fetch the pinned Equalizer APO installer (v1.4.2) into vendor/
+powershell -File scripts/fetch-equalizerapo.ps1
+
+# 4. Package: NSIS installer + portable exe into dist/
 npm run dist
 ```
 
@@ -135,4 +138,6 @@ AudioDeck writes a configuration file that Equalizer APO reads; it is not linked
 AudioDeck never edits the rest of your configuration. Settings > Remove audio effects takes it back
 out and leaves the file exactly as it was.
 
-AudioDeck itself is [MIT licensed](package.json).
+AudioDeck itself is [MIT licensed](LICENSE). The GPL-3 text and source links for the two
+bundled programs are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which also ships next
+to the vendor programs in the installer.

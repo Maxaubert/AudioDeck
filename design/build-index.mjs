@@ -2,8 +2,11 @@
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const dir = "C:/Users/Admin/Documents/Claude/Github/AudioDeck/design/mockups";
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const dir = path.join(here, "mockups");
 
 const ENTRIES = [
   ["cap-title.html", "Caption: strip with wordmark", "claude", "caption", "Thin 32px black strip above the untouched nav: small AudioDeck wordmark left, standard controls right."],
