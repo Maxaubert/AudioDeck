@@ -96,7 +96,7 @@ export function defaultAudioctlPath(appRoot: string = process.cwd()): string {
     "bin",
     "x64",
     "Release",
-    "net8.0",
+    "net10.0",
     "win-x64",
     "publish",
     "audioctl.exe",
