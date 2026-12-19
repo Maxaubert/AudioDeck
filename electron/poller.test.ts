@@ -271,6 +271,34 @@ describe("Poller headset query failures", () => {
   });
 });
 
+describe("Poller headset with game and voice outputs", () => {
+  const usb = (mi: string): string => `{1}.USB\\VID_046D&PID_0B1C&MI_${mi}\\9&59BC529&0&00${mi}`;
+
+  it("shows one row, switches to game and gives voice the calls", async () => {
+    const audio = fakeAudio([
+      ep(SPEAKERS),
+      ep("{game}", { name: "Headphones (A50 Game)", association: usb("04") }),
+      ep("{voice}", { name: "Earphone (A50 Voice)", association: usb("00"), isDefault: true }),
+    ]);
+    const roles: string[] = [];
+    const set = audio.audioctl.setDefault;
+    audio.audioctl.setDefault = async (id, role) => {
+      roles.push(`${id} ${role ?? "all"}`);
+      if (role === undefined) await set(id);
+    };
+    const store = new ConfigStore(
+      { ...defaultConfig(), outputPriority: ["{voice}", SPEAKERS, "{game}"] },
+      async () => undefined,
+    );
+    const poller = new Poller({ audioctl: audio.audioctl, headsetControl: noHeadsets, config: store });
+
+    await poller.refreshNow();
+    expect(poller.snapshot()?.endpoints.map((e) => e.id)).toEqual([SPEAKERS, "{game}"]);
+    expect(store.get().outputPriority).toEqual(["{game}", SPEAKERS]);
+    expect(roles).toEqual(["{game} all", "{voice} communications"]);
+  });
+});
+
 describe("Poller contention", () => {
   it("reports no contested flows at the start and clears on request", async () => {
     const { poller } = setup([ep(SPEAKERS, { isDefault: true })]);

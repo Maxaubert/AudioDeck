@@ -188,11 +188,11 @@ export class MockAudioctl implements AudioControl {
     }
   }
 
-  async setDefault(id: string): Promise<void> {
+  async setDefault(id: string, role?: "communications"): Promise<void> {
     const target = this.get(id);
     for (const e of this.endpoints) {
       if (e.flow !== target.flow) continue;
-      e.isDefault = e.id === id;
+      if (role === undefined) e.isDefault = e.id === id;
       e.isDefaultComms = e.id === id;
     }
   }

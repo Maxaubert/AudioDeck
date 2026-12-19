@@ -51,7 +51,8 @@ export interface AppSession {
  */
 export interface AudioControl {
   list(): Promise<Endpoint[]>;
-  setDefault(id: string): Promise<void>;
+  /** All roles, or only the communications (calls) role. */
+  setDefault(id: string, role?: "communications"): Promise<void>;
   setVolume(id: string, level: number): Promise<void>;
   mute(id: string): Promise<void>;
   unmute(id: string): Promise<void>;
@@ -131,8 +132,8 @@ export class Audioctl implements AudioControl {
     return result as Endpoint[];
   }
 
-  async setDefault(id: string): Promise<void> {
-    await this.run(["set-default", id]);
+  async setDefault(id: string, role?: "communications"): Promise<void> {
+    await this.run(role === undefined ? ["set-default", id] : ["set-default", id, role]);
   }
 
   async setVolume(id: string, level: number): Promise<void> {

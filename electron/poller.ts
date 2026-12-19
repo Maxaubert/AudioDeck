@@ -8,6 +8,7 @@ import { decide, diffEvents, pruneMissing, rebindRanks, seedPriorityList } from 
 import { endpointFingerprint, knownHeadsetPresent, shouldQueryHeadsets } from "./headset-gate.js";
 import { deviceUsbKey, matchesEndpoint } from "./headsetcontrol.js";
 import { dedupeEndpoints } from "./dedupe.js";
+import { foldVoiceOutputs, migrateCompanions } from "./companions.js";
 import {
   clearContention,
   emptyContention,
@@ -90,6 +91,8 @@ export class Poller {
   private headsetPower = new HeadsetPowerMemory();
   /** Set while HeadsetControl queries fail, so the log gets one line per outage. */
   private headsetQueryFailing = false;
+  /** Game endpoint id to the folded voice output of the same headset. */
+  private voiceOutputs = new Map<string, string>();
 
   constructor(private readonly deps: PollerDeps) {}
 
@@ -237,7 +240,11 @@ export class Poller {
       const merged = migrateSupersessions(this.deps.config.get(), supersessions);
       if (merged !== null) await this.deps.config.save(merged);
     }
-    return endpoints;
+    const folded = foldVoiceOutputs(endpoints);
+    this.voiceOutputs = new Map(folded.companions.map((c) => [c.mainId, c.voiceId]));
+    const unranked = migrateCompanions(this.deps.config.get(), folded.companions);
+    if (unranked !== null) await this.deps.config.save(unranked);
+    return folded.endpoints;
   }
 
   /**
@@ -374,6 +381,13 @@ export class Poller {
     return override;
   }
 
+  /** Make a device the default; its voice output, if any, takes the calls. */
+  async setDefault(id: string): Promise<void> {
+    await this.deps.audioctl.setDefault(id);
+    const voice = this.voiceOutputs.get(id);
+    if (voice !== undefined) await this.deps.audioctl.setDefault(voice, "communications");
+  }
+
   /** Set the default and note the assertion for fight detection. */
   private async assertDefault(
     flow: EndpointFlow,
@@ -383,7 +397,7 @@ export class Poller {
   ): Promise<void> {
     console.log(`[poller] ${flow}: setting default to ${target}`);
     try {
-      await this.deps.audioctl.setDefault(target);
+      await this.setDefault(target);
       // Having to do this repeatedly is what a fight looks like from here:
       // in a settled system the default is set when something changes, and
       // things do not change several times a minute on their own.

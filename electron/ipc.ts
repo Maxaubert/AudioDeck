@@ -6,6 +6,7 @@ import { deviceTypeByKey } from "../shared/deviceTypes.js";
 import { evaluateAvailability } from "./availability.js";
 import { mergeVisibleOrder } from "./rules.js";
 import { dedupeEndpoints } from "./dedupe.js";
+import { foldVoiceOutputs } from "./companions.js";
 import { restartShellHost } from "./reapply.js";
 import { groupSessions } from "./mixer.js";
 import { flatProfile } from "../shared/eq.js";
@@ -136,7 +137,7 @@ export function registerIpc(deps: IpcDeps): void {
     // It also counts as a fresh instruction, so a flow AudioDeck gave up on
     // gets another attempt.
     poller.clearContention();
-    await audioctl.setDefault(id);
+    await poller.setDefault(id);
     await poller.refreshNow();
   });
 
@@ -386,6 +387,6 @@ function fingerprintFor(
 
 /** Direct gather for the rare window-open before the poller's first tick. */
 async function freshSnapshot(audioctl: AudioControl): Promise<PollSnapshot> {
-  const { endpoints } = dedupeEndpoints(await audioctl.list());
+  const { endpoints } = foldVoiceOutputs(dedupeEndpoints(await audioctl.list()).endpoints);
   return { endpoints, availability: evaluateAvailability(endpoints, null) };
 }
