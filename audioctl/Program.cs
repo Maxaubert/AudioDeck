@@ -14,7 +14,7 @@ internal static class Program
         "  set-app-volume <0-100> <sessionId...>  set app session volume(s)\n" +
         "  mute-app <sessionId...> | unmute-app <sessionId...>  set app session mute\n" +
         "  app-icon <exePath> <outPng> <size>  extract a file's shell icon as PNG\n" +
-        "  set-default <id>         make endpoint the default for all roles\n" +
+        "  set-default <id> [communications]  default for all roles, or for calls only\n" +
         "  set-volume <id> <0-100>  set endpoint master volume\n" +
         "  mute <id> | unmute <id>  set endpoint mute state\n" +
         "  enable <id> | disable <id>  set endpoint visibility\n" +
@@ -35,6 +35,7 @@ internal static class Program
                 ["unmute-app", .. var unmuteIds] when unmuteIds.Length > 0 => AppVolumeCommand.RunSetMute(false, unmuteIds),
                 ["app-icon", var exe, var png, var iconSize] => AppIconCommand.Run(exe, png, iconSize),
                 ["set-default", var id] => SetDefaultCommand.Run(id),
+                ["set-default", var id, "communications"] => SetDefaultCommand.RunCommunications(id),
                 ["set-volume", var id, var level] => VolumeCommand.RunSetVolume(id, level),
                 ["mute", var id] => VolumeCommand.RunSetMute(id, mute: true),
                 ["unmute", var id] => VolumeCommand.RunSetMute(id, mute: false),
