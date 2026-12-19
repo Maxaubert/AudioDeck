@@ -11,3 +11,6 @@
 - Install locally after merge: `dist\AudioDeck-Setup-x64-<version>.exe /S`   Confirm version: Settings tab footer
 - Deploy: installer via GitHub Releases
 - Signing: unsigned (SignPath steps in release.yml are no-ops until the repo is enrolled)
+
+## Docs
+- Headset dock not detected (hung HID device): `docs/headset-dock-troubleshooting.md`
