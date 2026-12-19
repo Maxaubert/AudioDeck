@@ -88,6 +88,8 @@ export class Poller {
   private knownHeadsets = new Set<string>();
   /** Last power answer per headset endpoint, to ride out a missed query. */
   private headsetPower = new HeadsetPowerMemory();
+  /** Set while HeadsetControl queries fail, so the log gets one line per outage. */
+  private headsetQueryFailing = false;
 
   constructor(private readonly deps: PollerDeps) {}
 
@@ -250,7 +252,13 @@ export class Poller {
 
     try {
       headsets = await this.deps.headsetControl.query();
-    } catch {
+      if (this.headsetQueryFailing) console.log("[poller] headset detection is working again");
+      this.headsetQueryFailing = false;
+    } catch (err) {
+      if (!this.headsetQueryFailing) {
+        console.error("[poller] headset detection failed, dock and power state unknown:", err);
+      }
+      this.headsetQueryFailing = true;
       // HeadsetControl unavailable: fall back to endpoint-state detection.
       headsets = null;
     }

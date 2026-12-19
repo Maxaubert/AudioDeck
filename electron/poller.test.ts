@@ -243,6 +243,34 @@ describe("Poller state loop", () => {
   });
 });
 
+describe("Poller headset query failures", () => {
+  it("logs one line per outage and one on recovery", async () => {
+    let fail = true;
+    const flaky: HeadsetQuerier = {
+      query: async () => {
+        if (fail) throw new Error("timed out");
+        return { devices: [] } as never;
+      },
+    };
+    const audio = fakeAudio([ep(SPEAKERS, { isDefault: true })]);
+    const store = new ConfigStore(defaultConfig(), async () => undefined);
+    const poller = new Poller({ audioctl: audio.audioctl, headsetControl: flaky, config: store });
+    const lines = (spy: typeof console.log, text: string) =>
+      vi.mocked(spy).mock.calls.filter((c) => String(c[0]).includes(text)).length;
+
+    // A changed endpoint list makes the gate ask again on the next tick.
+    await poller.refreshNow();
+    audio.state.endpoints = [...audio.state.endpoints, ep(HEADSET)];
+    await poller.refreshNow();
+    expect(lines(console.error, "headset detection failed")).toBe(1);
+
+    fail = false;
+    audio.state.endpoints = [...audio.state.endpoints, ep(MIC, { flow: "capture" })];
+    await poller.refreshNow();
+    expect(lines(console.log, "headset detection is working again")).toBe(1);
+  });
+});
+
 describe("Poller contention", () => {
   it("reports no contested flows at the start and clears on request", async () => {
     const { poller } = setup([ep(SPEAKERS, { isDefault: true })]);
